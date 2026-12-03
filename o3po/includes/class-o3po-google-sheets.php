@@ -328,73 +328,111 @@ class O3PO_GoogleSheets {
     }
 
         /**
-         * Turn rows of cell values into records keyed by the entries of the header row.
+         * Extract the uuid of an editor from a cell.
          *
-         * The first row is the header. Short rows (Google omits trailing empty
-         * cells) are padded with empty strings, surplus cells are dropped, and
-         * columns with an empty header are ignored. Rows without any content are skipped.
+         * The cell may contain just the uuid or, e.g., a link to the page of the editor.
+         *
+         * @since  0.4.1+
+         * @access public
+         * @param  mixed $cell Content of a cell.
+         * @return string|null The lower case uuid, or null if the cell does not contain one.
+         */
+    public static function extract_uuidv4( $cell ) {
+
+        if(!is_string($cell) or preg_match('#(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![0-9a-f])#iu', $cell, $matches) !== 1)
+            return null;
+
+        return strtolower($matches[0]);
+    }
+
+        /**
+         * Extract the number of handled papers per editor from the rows of the sheet.
+         *
+         * The first row is taken to be the header. The column with the editor
+         * is the one that contains the most uuids (alone or as part of a link),
+         * and the number of handled papers is read from the first other column
+         * that contains non-negative integers. All other columns are ignored, so
+         * that users can add columns, e.g., with the names of the editors.
+         * Rows without an uuid or without a number in these columns are skipped,
+         * as are further rows for an editor that already occurred.
          *
          * @since  0.4.1+
          * @access public
          * @param  array $values Rows as returned by get_values().
-         * @return array List of associative arrays.
+         * @return array|WP_Error Array with the keys 'counts' (dictionary from uuid to the number of handled papers), 'header' (header of the column the numbers were read from), 'rows_read' and 'rows_skipped', or a WP_Error if the columns could not be identified.
          */
-    public static function values_to_records( $values ) {
+    public static function parse_handled_papers( $values ) {
 
-        if(empty($values))
-            return array();
+        $values = array_values((array) $values);
+        if(count($values) < 2)
+            return new WP_Error('no_data_rows', 'The sheet does not contain any data rows below the header row.');
 
-        $header = array_map(function( $cell ) { return trim((string) $cell); }, array_values(array_shift($values)));
+        $header = array_values((array) array_shift($values));
+        $values = array_map(function( $row ) { return array_values((array) $row); }, $values);
 
-        $records = array();
+        $is_count = function( $cell ) { return is_scalar($cell) and preg_match('#^\s*[0-9]+\s*$#u', (string) $cell) === 1; };
+
+        $uuid_matches = array();
+        foreach($values as $row)
+            foreach($row as $i => $cell)
+                if(static::extract_uuidv4($cell) !== null)
+                    $uuid_matches[$i] = (isset($uuid_matches[$i]) ? $uuid_matches[$i] : 0) + 1;
+        if(empty($uuid_matches))
+            return new WP_Error('no_uuid_column', 'Could not find a column with editor uuids or links to editor pages.');
+        arsort($uuid_matches);
+        $max_matches = reset($uuid_matches);
+        $uuid_column = min(array_keys($uuid_matches, $max_matches));
+
+        $count_column = null;
+        $max_columns = max(array_map('count', $values));
+        for($i = 0; $i < $max_columns and $count_column === null; $i++)
+            if($i !== $uuid_column)
+                foreach($values as $row)
+                    if(isset($row[$i]) and $is_count($row[$i]))
+                    {
+                        $count_column = $i;
+                        break;
+                    }
+        if($count_column === null)
+            return new WP_Error('no_count_column', 'Could not find a column with the number of handled papers.');
+
+        $counts = array();
+        $rows_skipped = 0;
         foreach($values as $row)
         {
-            $row = array_values((array) $row);
-            $record = array();
-            $has_content = false;
-            foreach($header as $i => $column)
+            $uuid = isset($row[$uuid_column]) ? static::extract_uuidv4($row[$uuid_column]) : null;
+            if($uuid === null or !isset($row[$count_column]) or !$is_count($row[$count_column]) or isset($counts[$uuid]))
             {
-                if($column === '')
-                    continue;
-                $cell = isset($row[$i]) ? (string) $row[$i] : '';
-                if(trim($cell) !== '')
-                    $has_content = true;
-                if(!array_key_exists($column, $record))
-                    $record[$column] = $cell;
+                if(!empty(array_filter($row, function( $cell ) { return is_scalar($cell) and trim((string) $cell) !== ''; })))
+                    $rows_skipped++;
+                continue;
             }
-            if($has_content)
-                $records[] = $record;
+            $counts[$uuid] = (int) trim($row[$count_column]);
         }
 
-        return $records;
+        return array(
+            'counts' => $counts,
+            'header' => isset($header[$count_column]) ? trim((string) $header[$count_column]) : '',
+            'rows_read' => count($counts),
+            'rows_skipped' => $rows_skipped,
+                     );
     }
 
         /**
-         * Group records by the value of one column, e.g., by editor uuid.
-         *
-         * Records whose value in the column is empty or missing are dropped.
-         * Keys are trimmed and lowercased so that they can be compared with uuids.
+         * Read the number of handled papers per editor from the configured sheet.
          *
          * @since  0.4.1+
          * @access public
-         * @param  array  $records List of associative arrays as returned by values_to_records().
-         * @param  string $column  Name of the column by whose values to group.
-         * @return array Dictionary mapping column values to lists of records.
+         * @param  string|null $range Range to read, overriding the configured default range.
+         * @return array|WP_Error See parse_handled_papers(), or a WP_Error.
          */
-    public static function group_records_by_column( $records, $column ) {
+    public static function get_handled_papers( $range=null ) {
 
-        $grouped = array();
-        foreach($records as $record)
-        {
-            if(!isset($record[$column]))
-                continue;
-            $key = strtolower(trim($record[$column]));
-            if($key === '')
-                continue;
-            $grouped[$key][] = $record;
-        }
+        $values = static::get_configured_values($range);
+        if(is_wp_error($values))
+            return $values;
 
-        return $grouped;
+        return static::parse_handled_papers($values);
     }
 
         /**
@@ -406,15 +444,13 @@ class O3PO_GoogleSheets {
          */
     public static function test_connection() {
 
-        $values = static::get_configured_values();
-        if(is_wp_error($values))
-            return array('success' => false, 'message' => $values->get_error_message());
-
-        $rows = count($values);
+        $result = static::get_handled_papers();
+        if(is_wp_error($result))
+            return array('success' => false, 'message' => $result->get_error_message());
 
         return array(
             'success' => true,
-            'message' => 'Connection successful. Read ' . $rows . ' non-empty row' . ($rows === 1 ? '' : 's') . ' from the configured range.',
+            'message' => 'Connection successful. Successfully read ' . $result['rows_read'] . ' data row' . ($result['rows_read'] === 1 ? '' : 's') . ($result['rows_skipped'] > 0 ? ' (' . $result['rows_skipped'] . ' incomplete or duplicate row' . ($result['rows_skipped'] === 1 ? '' : 's') . ' ignored)' : '') . '. The number of handled papers was read from the column with the header "' . $result['header'] . '".',
                      );
     }
 
@@ -547,8 +583,8 @@ class O3PO_GoogleSheets {
          */
     public static function render_default_range_setting() {
 
-        O3PO_Settings::instance()->render_single_line_field('google_sheets_default_range', 'Sheet1!A1:Z100');
-        echo '<p>(The range in A1 notation that is read by default. Start with the name of the sheet/tab.)</p>';
+        O3PO_Settings::instance()->render_single_line_field('google_sheets_default_range', 'Sheet1!A:Z');
+        echo '<p>(The part of the sheet to read: the name of the tab, an exclamation mark, and the columns, e.g., <code>Sheet1!A:Z</code>. Whole columns are read, so rows that are added later are picked up automatically; a fixed range like <code>Sheet1!A1:Z100</code> would stop after row 100. The first row must be the header. One column must contain the editor uuids or links to editor pages, and the first other column containing numbers is read as the number of handled papers. Other columns and rows without a uuid or number are ignored.)</p>';
     }
 
         /**
@@ -569,7 +605,7 @@ class O3PO_GoogleSheets {
 
         wp_nonce_field(static::TEST_ACTION, static::TEST_ACTION . '_nonce');
         echo '<button type="submit" class="button" id="' . esc_attr(O3PO_Settings::instance()->get_plugin_name()) . '-settings-google_sheets_connection_test" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::TEST_ACTION)) . '">Test connection</button>';
-        echo '<p>(Tests reading the default range with the <em>saved</em> settings. Save your changes first.)</p>';
+        echo '<p>(Reads the default range with the <em>saved</em> settings and reports how many rows could be used, without showing the content. Save your changes first.)</p>';
     }
 
         /**

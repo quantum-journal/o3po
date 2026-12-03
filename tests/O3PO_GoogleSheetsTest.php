@@ -156,27 +156,56 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::get_values('id', '', $this->credentials));
     }
 
-    public function test_values_to_records_and_group_by_column() {
+    public function test_parse_handled_papers() {
 
-        $records = O3PO_GoogleSheets::values_to_records(array(
-            array(' uuid ', 'status', '', 'note'),
-            array('AAA', 'open'),
+        $a = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
+        $b = '0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d';
+        $c = '11111111-2222-4333-8444-555555555555';
+
+        $result = O3PO_GoogleSheets::parse_handled_papers(array(
+            array('Name', 'Editor page', 'Comment', 'Handled papers', 'Other count'),
+            array('Alice', 'https://example.org/editor/' . strtoupper($a) . '/', 'n/a', ' 12 ', '7'),
+            array('Bob', $b, '', '0'),
+            array('No link', '', '', '5'),
+            array('Carol', 'https://example.org/editor/not-a-uuid/', '', '5'),
+            array('Dan', $c, '', 'many'),
+            array('Dan again', $c),
+            array('Alice duplicate', $a, '', '99'),
+            array(),
             array('', '', '', ''),
-            array('bbb', 'done', 'ignored', 'n', 'surplus'),
-            array('aaa', 'closed', '', 'again'),
-                                                        ));
+            array('Eve', $c, '', '4'),
+                                                                ));
 
-        $this->assertSame(array(
-            array('uuid' => 'AAA', 'status' => 'open', 'note' => ''),
-            array('uuid' => 'bbb', 'status' => 'done', 'note' => 'n'),
-            array('uuid' => 'aaa', 'status' => 'closed', 'note' => 'again'),
-                          ), $records);
-        $this->assertSame(array(), O3PO_GoogleSheets::values_to_records(array()));
+        $this->assertSame(array($a => 12, $b => 0, $c => 4), $result['counts']);
+        $this->assertSame('Handled papers', $result['header']);
+        $this->assertSame(3, $result['rows_read']);
+        $this->assertSame(5, $result['rows_skipped']);
+    }
 
-        $grouped = O3PO_GoogleSheets::group_records_by_column($records, 'uuid');
-        $this->assertSame(array('aaa', 'bbb'), array_keys($grouped));
-        $this->assertSame(array('open', 'closed'), array_column($grouped['aaa'], 'status'));
-        $this->assertSame(array(), O3PO_GoogleSheets::group_records_by_column($records, 'missing'));
+    public function test_parse_handled_papers_with_uuid_after_counts_and_unusual_columns() {
+
+        $a = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
+        $result = O3PO_GoogleSheets::parse_handled_papers(array(
+            array('', 'Papers', 'Editor'),
+            array('Alice', '8', $a),
+            array('Bob', '3', 'no uuid'),
+                                                                ));
+
+        $this->assertSame(array($a => 8), $result['counts']);
+        $this->assertSame('Papers', $result['header']);
+        $this->assertSame(1, $result['rows_skipped']);
+    }
+
+    public function test_parse_handled_papers_errors() {
+
+        $a = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
+        foreach(array(
+                    array(),
+                    array(array('Editor', 'Papers')),
+                    array(array('Editor', 'Papers'), array('Alice', '5')),
+                    array(array('Editor', 'Papers'), array($a, 'five')),
+                ) as $values)
+            $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::parse_handled_papers($values));
     }
 
     public function test_service_account_json_validation() {
@@ -222,13 +251,15 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         $options['o3po-settings']['google_sheets_service_account_json'] = json_encode($this->credentials);
         $options['o3po-settings']['google_sheets_spreadsheet_id'] = 'id';
         $options['o3po-settings']['google_sheets_default_range'] = 'Sheet1!A1:B2';
+        $uuid = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
         $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response();
-        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/id/values/Sheet1%21A1%3AB2'] = $this->values_response(array(array('a'), array('b')));
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/id/values/Sheet1%21A1%3AB2'] = $this->values_response(array(array('Editor', 'Papers handled'), array('https://example.org/editor/' . $uuid, '4'), array('incomplete')));
         try
         {
             $result = O3PO_GoogleSheets::test_connection();
             $this->assertTrue($result['success']);
-            $this->assertStringContains('2 non-empty rows', $result['message']);
+            $this->assertStringContains('Successfully read 1 data row (1 incomplete or duplicate row ignored)', $result['message']);
+            $this->assertStringContains('"Papers handled"', $result['message']);
 
             ob_start();
             O3PO_GoogleSheets::render_stored_service_account_setting();
