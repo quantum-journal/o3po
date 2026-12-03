@@ -1,0 +1,246 @@
+<?php
+
+require_once dirname( __FILE__ ) . '/../o3po/includes/class-o3po-google-sheets.php';
+require_once dirname( __FILE__ ) . '/O3PO_SettingsTest.php';
+
+class O3PO_GoogleSheetsTest extends O3PO_TestCase
+{
+
+    private $private_key_pem;
+    private $public_key_pem;
+    private $credentials;
+
+    protected function setUp(): void {
+
+        global $fake_http_responses, $fake_http_requests, $get_transient_returns, $set_transient_calls;
+
+        $key = openssl_pkey_new(array('private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA));
+        openssl_pkey_export($key, $this->private_key_pem);
+        $this->public_key_pem = openssl_pkey_get_details($key)['key'];
+        $this->credentials = array('client_email' => 'reader@project.iam.gserviceaccount.com', 'private_key' => $this->private_key_pem);
+
+        $fake_http_responses = array();
+        $fake_http_requests = array();
+        $get_transient_returns = false;
+        $set_transient_calls = array();
+    }
+
+    protected function tearDown(): void {
+
+        global $fake_http_responses, $get_transient_returns, $options;
+
+        $fake_http_responses = array();
+        $get_transient_returns = false;
+        unset($options['o3po-settings']['google_sheets_service_account_json']);
+    }
+
+    private function token_response( $token='token123' ) {
+
+        return array('response' => array('code' => 200), 'body' => json_encode(array('access_token' => $token, 'expires_in' => 3600)));
+    }
+
+    private function values_response( $values ) {
+
+        return array('response' => array('code' => 200), 'body' => json_encode(array('range' => 'Sheet1!A1:C3', 'majorDimension' => 'ROWS', 'values' => $values)));
+    }
+
+    private function error_response( $code, $body ) {
+
+        return array('response' => array('code' => $code), 'body' => json_encode($body));
+    }
+
+    public function test_base64url_encode() {
+
+        $this->assertSame('-_8', O3PO_GoogleSheets::base64url_encode("\xfb\xff"));
+    }
+
+    public function test_create_signed_jwt() {
+
+        $jwt = O3PO_GoogleSheets::create_signed_jwt($this->credentials, 1000);
+
+        list($header, $claims, $signature) = explode('.', $jwt);
+        $this->assertSame(array('alg' => 'RS256', 'typ' => 'JWT'), json_decode(base64_decode(strtr($header, '-_', '+/')), true));
+        $this->assertSame(array(
+            'iss' => 'reader@project.iam.gserviceaccount.com',
+            'scope' => 'https://www.googleapis.com/auth/spreadsheets.readonly',
+            'aud' => 'https://oauth2.googleapis.com/token',
+            'iat' => 1000,
+            'exp' => 4600,
+                          ), json_decode(base64_decode(strtr($claims, '-_', '+/')), true));
+        $this->assertSame(1, openssl_verify($header . '.' . $claims, base64_decode(strtr($signature, '-_', '+/')), $this->public_key_pem, OPENSSL_ALGO_SHA256));
+    }
+
+    public function test_parse_service_account_json() {
+
+        $parsed = O3PO_GoogleSheets::parse_service_account_json(json_encode(array('type' => 'service_account', 'client_email' => 'reader@project.iam.gserviceaccount.com', 'private_key' => $this->private_key_pem, 'project_id' => 'x')));
+        $this->assertSame($this->credentials, $parsed);
+
+        foreach(array(
+                    'not json',
+                    json_encode(array('private_key' => $this->private_key_pem)),
+                    json_encode(array('client_email' => 'not an email', 'private_key' => $this->private_key_pem)),
+                    json_encode(array('client_email' => 'reader@project.iam.gserviceaccount.com')),
+                    json_encode(array('client_email' => 'reader@project.iam.gserviceaccount.com', 'private_key' => 'garbage')),
+                ) as $invalid)
+            $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::parse_service_account_json($invalid), $invalid);
+    }
+
+    public function test_get_values_requests_token_then_reads_range() {
+
+        global $fake_http_responses, $fake_http_requests, $set_transient_calls;
+
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response('abc');
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/'] = $this->values_response(array(array('uuid', 'note'), array('1', 'x')));
+
+        $values = O3PO_GoogleSheets::get_values('sheet-id_1', 'My Sheet!A1:Z100', $this->credentials);
+
+        $this->assertSame(array(array('uuid', 'note'), array('1', 'x')), $values);
+        $this->assertCount(2, $fake_http_requests);
+        $this->assertSame('POST', $fake_http_requests[0]['method']);
+        $this->assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $fake_http_requests[0]['args']['body']['grant_type']);
+        $this->assertCount(3, explode('.', $fake_http_requests[0]['args']['body']['assertion']));
+        $this->assertSame('GET', $fake_http_requests[1]['method']);
+        $this->assertSame('https://sheets.googleapis.com/v4/spreadsheets/sheet-id_1/values/My%20Sheet%21A1%3AZ100', $fake_http_requests[1]['url']);
+        $this->assertSame('Bearer abc', $fake_http_requests[1]['args']['headers']['Authorization']);
+        $this->assertCount(1, $set_transient_calls);
+        $this->assertSame('abc', $set_transient_calls[0][1]);
+        $this->assertSame(55 * 60, $set_transient_calls[0][2]);
+    }
+
+    public function test_get_values_uses_cached_token() {
+
+        global $fake_http_responses, $fake_http_requests, $get_transient_returns;
+
+        $get_transient_returns = 'cached';
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/'] = $this->values_response(array());
+
+        $this->assertSame(array(), O3PO_GoogleSheets::get_values('id', 'Sheet1', $this->credentials));
+        $this->assertCount(1, $fake_http_requests);
+        $this->assertSame('Bearer cached', $fake_http_requests[0]['args']['headers']['Authorization']);
+    }
+
+    public function test_get_values_refreshes_rejected_cached_token_once() {
+
+        global $fake_http_responses, $fake_http_requests, $get_transient_returns;
+
+        $get_transient_returns = 'revoked';
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response('fresh');
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/'] = function( $method, $url, $args ) {
+            return $args['headers']['Authorization'] === 'Bearer fresh' ? $this->values_response(array(array('a'))) : $this->error_response(401, array('error' => array('message' => 'Invalid Credentials')));
+        };
+
+        $this->assertSame(array(array('a')), O3PO_GoogleSheets::get_values('id', 'Sheet1', $this->credentials));
+        $this->assertCount(3, $fake_http_requests);
+    }
+
+    public function test_get_values_reports_google_errors() {
+
+        global $fake_http_responses;
+
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->error_response(400, array('error' => 'invalid_grant', 'error_description' => 'Invalid JWT Signature.'));
+        $result = O3PO_GoogleSheets::get_values('id', 'Sheet1', $this->credentials);
+        $this->assertInstanceOf(WP_Error::class, $result);
+        $this->assertStringContains('Invalid JWT Signature.', $result->get_error_message());
+
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response();
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/'] = $this->error_response(403, array('error' => array('code' => 403, 'message' => 'The caller does not have permission')));
+        $result = O3PO_GoogleSheets::get_values('id', 'Sheet1', $this->credentials);
+        $this->assertInstanceOf(WP_Error::class, $result);
+        $this->assertStringContains('403', $result->get_error_message());
+        $this->assertStringContains('The caller does not have permission', $result->get_error_message());
+
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/'] = new WP_Error('http_request_failed', 'timeout');
+        $this->assertSame('timeout', O3PO_GoogleSheets::get_values('id', 'Sheet1', $this->credentials)->get_error_message());
+
+        $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::get_values('', 'Sheet1', $this->credentials));
+        $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::get_values('id', '', $this->credentials));
+    }
+
+    public function test_values_to_records_and_group_by_column() {
+
+        $records = O3PO_GoogleSheets::values_to_records(array(
+            array(' uuid ', 'status', '', 'note'),
+            array('AAA', 'open'),
+            array('', '', '', ''),
+            array('bbb', 'done', 'ignored', 'n', 'surplus'),
+            array('aaa', 'closed', '', 'again'),
+                                                        ));
+
+        $this->assertSame(array(
+            array('uuid' => 'AAA', 'status' => 'open', 'note' => ''),
+            array('uuid' => 'bbb', 'status' => 'done', 'note' => 'n'),
+            array('uuid' => 'aaa', 'status' => 'closed', 'note' => 'again'),
+                          ), $records);
+        $this->assertSame(array(), O3PO_GoogleSheets::values_to_records(array()));
+
+        $grouped = O3PO_GoogleSheets::group_records_by_column($records, 'uuid');
+        $this->assertSame(array('aaa', 'bbb'), array_keys($grouped));
+        $this->assertSame(array('open', 'closed'), array_column($grouped['aaa'], 'status'));
+        $this->assertSame(array(), O3PO_GoogleSheets::group_records_by_column($records, 'missing'));
+    }
+
+    public function test_service_account_json_validation() {
+
+        global $options;
+
+        O3PO_SettingsTest::get_settings();
+        $json = json_encode(array('client_email' => 'reader@project.iam.gserviceaccount.com', 'private_key' => $this->private_key_pem, 'extra' => 'dropped'));
+
+        $stored = O3PO_GoogleSheets::validate_service_account_json('google_sheets_service_account_json', $json);
+        $this->assertSame($this->credentials, json_decode($stored, true));
+        $options['o3po-settings']['google_sheets_service_account_json'] = $stored;
+
+        $this->assertSame($stored, O3PO_GoogleSheets::validate_service_account_json('google_sheets_service_account_json', ''));
+        $this->assertSame($stored, O3PO_GoogleSheets::validate_service_account_json('google_sheets_service_account_json', 'garbage'));
+
+        O3PO_GoogleSheets::validate_remove_service_account('google_sheets_remove_service_account', 'checked');
+        $this->assertSame('', O3PO_GoogleSheets::validate_service_account_json('google_sheets_service_account_json', ''));
+        // The request to remove applies only once
+        $this->assertSame($stored, O3PO_GoogleSheets::validate_service_account_json('google_sheets_service_account_json', ''));
+    }
+
+    public function test_spreadsheet_id_validation() {
+
+        O3PO_SettingsTest::get_settings();
+
+        $this->assertSame('1aB-c_D', O3PO_GoogleSheets::validate_spreadsheet_id('google_sheets_spreadsheet_id', ' 1aB-c_D '));
+        $this->assertSame('1aB-c_D', O3PO_GoogleSheets::validate_spreadsheet_id('google_sheets_spreadsheet_id', 'https://docs.google.com/spreadsheets/d/1aB-c_D/edit#gid=0'));
+        $this->assertSame('', O3PO_GoogleSheets::validate_spreadsheet_id('google_sheets_spreadsheet_id', ''));
+        $this->assertSame('', O3PO_GoogleSheets::validate_spreadsheet_id('google_sheets_spreadsheet_id', 'bad id/with<stuff>'));
+    }
+
+    public function test_connection_test_and_settings_rendering() {
+
+        global $fake_http_responses, $options;
+
+        $settings = O3PO_SettingsTest::get_settings();
+
+        $result = O3PO_GoogleSheets::test_connection();
+        $this->assertFalse($result['success']);
+        $this->assertStringContains('No valid service account key', $result['message']);
+
+        $options['o3po-settings']['google_sheets_service_account_json'] = json_encode($this->credentials);
+        $options['o3po-settings']['google_sheets_spreadsheet_id'] = 'id';
+        $options['o3po-settings']['google_sheets_default_range'] = 'Sheet1!A1:B2';
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response();
+        $fake_http_responses['https://sheets.googleapis.com/v4/spreadsheets/id/values/Sheet1%21A1%3AB2'] = $this->values_response(array(array('a'), array('b')));
+        try
+        {
+            $result = O3PO_GoogleSheets::test_connection();
+            $this->assertTrue($result['success']);
+            $this->assertStringContains('2 non-empty rows', $result['message']);
+
+            ob_start();
+            O3PO_GoogleSheets::render_stored_service_account_setting();
+            O3PO_GoogleSheets::render_service_account_json_setting();
+            $html = ob_get_clean();
+            $this->assertStringContains('reader@project.iam.gserviceaccount.com', $html);
+            $this->assertStringNotContains('BEGIN PRIVATE KEY', $html);
+        }
+        finally
+        {
+            unset($options['o3po-settings']['google_sheets_spreadsheet_id'], $options['o3po-settings']['google_sheets_default_range']);
+        }
+    }
+
+}
