@@ -81,13 +81,6 @@ class O3PO_GoogleSheets {
     const STORED_COUNTS_OPTION = 'o3po_google_sheets_handled_papers';
 
         /**
-         * Name of the cron event that periodically refreshes the stored numbers.
-         *
-         * @since 0.4.1+
-         */
-    const REFRESH_HOOK = 'o3po_google_sheets_refresh_event';
-
-        /**
          * Name of the settings tab (section) of the Google Sheets settings.
          *
          * @since 0.4.1+
@@ -502,31 +495,6 @@ class O3PO_GoogleSheets {
     }
 
         /**
-         * Make sure the periodic refresh of the stored numbers is scheduled.
-         *
-         * To be added to the 'wp_loaded' action.
-         *
-         * @since  0.4.1+
-         * @access public
-         */
-    public static function schedule_refresh() {
-
-        if(!wp_next_scheduled(static::REFRESH_HOOK))
-            wp_schedule_event(time() + HOUR_IN_SECONDS, 'twicedaily', static::REFRESH_HOOK);
-    }
-
-        /**
-         * Remove the periodic refresh, to be called on deactivation.
-         *
-         * @since  0.4.1+
-         * @access public
-         */
-    public static function unschedule_refresh() {
-
-        wp_clear_scheduled_hook(static::REFRESH_HOOK);
-    }
-
-        /**
          * Handle the request of the update button on the settings page.
          *
          * To be added to the 'admin_post_o3po_google_sheets_refresh' action.
@@ -725,7 +693,7 @@ class O3PO_GoogleSheets {
         echo '<button type="submit" class="button" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::REFRESH_ACTION)) . '">Update stored data now</button>';
         $stored = get_option(static::STORED_COUNTS_OPTION, array());
         if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
-            echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC. The data is also refreshed automatically twice a day.</p>';
+            echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>';
         echo '<p>(Reads the default range with the <em>saved</em> settings and reports how many rows could be used, without showing the content. Save your changes first.)</p>';
     }
 
