@@ -274,4 +274,40 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         }
     }
 
+    public function test_refresh_stores_only_complete_entries_and_keeps_data_on_errors() {
+
+        global $fake_http_responses, $options;
+
+        $options['o3po-settings']['google_sheets_service_account_json'] = json_encode($this->credentials);
+        $options['o3po-settings']['google_sheets_spreadsheet_id'] = 'id';
+        $options['o3po-settings']['google_sheets_default_range'] = 'Sheet1!A1:B4';
+        $uuid1 = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
+        $uuid2 = '0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d';
+        $url = 'https://sheets.googleapis.com/v4/spreadsheets/id/values/Sheet1%21A1%3AB4';
+        $fake_http_responses['https://oauth2.googleapis.com/token'] = $this->token_response();
+        $fake_http_responses[$url] = $this->values_response(array(array('Editor', 'Papers handled'), array('https://example.org/editor/' . $uuid1, '4'), array($uuid2, '0'), array('', '7'), array('https://example.org/editor/11111111-2222-4333-8444-555555555555', '')));
+        try
+        {
+            $this->assertNull(O3PO_GoogleSheets::get_stored_handled_papers_count($uuid1));
+
+            $this->assertFalse(is_wp_error(O3PO_GoogleSheets::refresh_stored_handled_papers()));
+            $this->assertSame(4, O3PO_GoogleSheets::get_stored_handled_papers_count($uuid1));
+            $this->assertSame(0, O3PO_GoogleSheets::get_stored_handled_papers_count($uuid2));
+            $this->assertNull(O3PO_GoogleSheets::get_stored_handled_papers_count('11111111-2222-4333-8444-555555555555'));
+            $this->assertCount(2, $options[O3PO_GoogleSheets::STORED_COUNTS_OPTION]['counts']);
+
+            $fake_http_responses[$url] = $this->error_response(500, array('error' => array('message' => 'boom')));
+            $this->assertTrue(is_wp_error(O3PO_GoogleSheets::refresh_stored_handled_papers()));
+            $this->assertSame(4, O3PO_GoogleSheets::get_stored_handled_papers_count($uuid1));
+
+            unset($options['o3po-settings']['google_sheets_service_account_json']);
+            $this->assertTrue(is_wp_error(O3PO_GoogleSheets::refresh_stored_handled_papers()));
+            $this->assertNull(O3PO_GoogleSheets::get_stored_handled_papers_count($uuid1));
+        }
+        finally
+        {
+            unset($options['o3po-settings']['google_sheets_spreadsheet_id'], $options['o3po-settings']['google_sheets_default_range'], $options[O3PO_GoogleSheets::STORED_COUNTS_OPTION]);
+        }
+    }
+
 }

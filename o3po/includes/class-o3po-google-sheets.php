@@ -67,6 +67,27 @@ class O3PO_GoogleSheets {
     const TEST_ACTION = 'o3po_google_sheets_test';
 
         /**
+         * Name of the admin-post action that reads the sheet into the database.
+         *
+         * @since 0.4.1+
+         */
+    const REFRESH_ACTION = 'o3po_google_sheets_refresh';
+
+        /**
+         * Name of the option in which the numbers of handled papers are stored.
+         *
+         * @since 0.4.1+
+         */
+    const STORED_COUNTS_OPTION = 'o3po_google_sheets_handled_papers';
+
+        /**
+         * Name of the cron event that periodically refreshes the stored numbers.
+         *
+         * @since 0.4.1+
+         */
+    const REFRESH_HOOK = 'o3po_google_sheets_refresh_event';
+
+        /**
          * Name of the settings tab (section) of the Google Sheets settings.
          *
          * @since 0.4.1+
@@ -436,6 +457,101 @@ class O3PO_GoogleSheets {
     }
 
         /**
+         * Read the sheet and store the number of handled papers per editor in the database.
+         *
+         * Only entries with an uuid and a number are stored. If the sheet cannot
+         * be read the previously stored data is kept. If no service account
+         * and spreadsheet are configured any stored data is removed.
+         *
+         * @since  0.4.1+
+         * @access public
+         * @return array|WP_Error The result of parse_handled_papers() or a WP_Error.
+         */
+    public static function refresh_stored_handled_papers() {
+
+        if(is_wp_error(static::get_stored_credentials()) or empty(O3PO_Settings::instance()->get_field_value('google_sheets_spreadsheet_id')))
+        {
+            delete_option(static::STORED_COUNTS_OPTION);
+            return new WP_Error('o3po_google_sheets_not_configured', 'No service account key and spreadsheet ID are configured.');
+        }
+
+        $result = static::get_handled_papers();
+        if(is_wp_error($result))
+            return $result;
+
+        update_option(static::STORED_COUNTS_OPTION, array('counts' => $result['counts'], 'header' => $result['header'], 'updated' => time()), false);
+
+        return $result;
+    }
+
+        /**
+         * Get the stored number of papers handled by an editor.
+         *
+         * @since  0.4.1+
+         * @access public
+         * @param  string $uuidv4 The uuid of the editor.
+         * @return int|null The number of handled papers, or null if the editor has no entry.
+         */
+    public static function get_stored_handled_papers_count( $uuidv4 ) {
+
+        $stored = get_option(static::STORED_COUNTS_OPTION, array());
+        if(!is_string($uuidv4) or !is_array($stored) or !isset($stored['counts'][strtolower($uuidv4)]))
+            return null;
+
+        return (int) $stored['counts'][strtolower($uuidv4)];
+    }
+
+        /**
+         * Make sure the periodic refresh of the stored numbers is scheduled.
+         *
+         * To be added to the 'wp_loaded' action.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function schedule_refresh() {
+
+        if(!wp_next_scheduled(static::REFRESH_HOOK))
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'twicedaily', static::REFRESH_HOOK);
+    }
+
+        /**
+         * Remove the periodic refresh, to be called on deactivation.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function unschedule_refresh() {
+
+        wp_clear_scheduled_hook(static::REFRESH_HOOK);
+    }
+
+        /**
+         * Handle the request of the update button on the settings page.
+         *
+         * To be added to the 'admin_post_o3po_google_sheets_refresh' action.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function handle_refresh_request() {
+
+        if(!current_user_can('manage_options'))
+            wp_die('You are not allowed to do this.', 403);
+        check_admin_referer(static::REFRESH_ACTION, static::REFRESH_ACTION . '_nonce');
+
+        $result = static::refresh_stored_handled_papers();
+        if(is_wp_error($result))
+            $message = array('success' => false, 'message' => $result->get_error_message());
+        else
+            $message = array('success' => true, 'message' => 'Stored the number of handled papers of ' . count($result['counts']) . ' editor' . (count($result['counts']) === 1 ? '' : 's') . '.');
+        set_transient(static::TEST_RESULT_TRANSIENT_PREFIX . get_current_user_id(), $message, 5 * MINUTE_IN_SECONDS);
+
+        wp_safe_redirect(add_query_arg(array('page' => O3PO_Settings::instance()->get_plugin_name() . '-settings', 'tab' => static::SETTINGS_SECTION), admin_url('options-general.php')));
+        exit;
+    }
+
+        /**
          * Test the connection using the saved settings.
          *
          * @since  0.4.1+
@@ -604,7 +720,12 @@ class O3PO_GoogleSheets {
         }
 
         wp_nonce_field(static::TEST_ACTION, static::TEST_ACTION . '_nonce');
-        echo '<button type="submit" class="button" id="' . esc_attr(O3PO_Settings::instance()->get_plugin_name()) . '-settings-google_sheets_connection_test" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::TEST_ACTION)) . '">Test connection</button>';
+        wp_nonce_field(static::REFRESH_ACTION, static::REFRESH_ACTION . '_nonce');
+        echo '<button type="submit" class="button" id="' . esc_attr(O3PO_Settings::instance()->get_plugin_name()) . '-settings-google_sheets_connection_test" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::TEST_ACTION)) . '">Test connection</button> ';
+        echo '<button type="submit" class="button" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::REFRESH_ACTION)) . '">Update stored data now</button>';
+        $stored = get_option(static::STORED_COUNTS_OPTION, array());
+        if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
+            echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC. The data is also refreshed automatically twice a day.</p>';
         echo '<p>(Reads the default range with the <em>saved</em> settings and reports how many rows could be used, without showing the content. Save your changes first.)</p>';
     }
 

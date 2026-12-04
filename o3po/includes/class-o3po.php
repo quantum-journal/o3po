@@ -331,6 +331,7 @@ class O3PO {
         $this->loader->add_action( 'admin_menu', $settings, 'add_settings_page_to_menu' );
         $this->loader->add_action( 'admin_init', $settings, 'register_settings' );
         $this->loader->add_action( 'admin_post_' . O3PO_GoogleSheets::TEST_ACTION, Null, 'O3PO_GoogleSheets::handle_test_request' );
+        $this->loader->add_action( 'admin_post_' . O3PO_GoogleSheets::REFRESH_ACTION, Null, 'O3PO_GoogleSheets::handle_refresh_request' );
 
         $this->loader->add_action( 'admin_head', $this->environment, 'modify_css_if_in_test_environment' );
         $this->loader->add_action( 'upload_mimes', $this->environment, 'custom_upload_mimes' );
@@ -450,6 +451,8 @@ class O3PO {
         $this->loader->add_action('init', 'O3PO_PeopleShortcodes', 'add_shortcodes');
         $this->loader->add_action('init', 'O3PO_EditorPages', 'add_editor_endpoint');
         $this->loader->add_action('wp_loaded', 'O3PO_RewriteRules', 'refresh_if_needed');
+        $this->loader->add_action('wp_loaded', 'O3PO_GoogleSheets', 'schedule_refresh');
+        $this->loader->add_action(O3PO_GoogleSheets::REFRESH_HOOK, 'O3PO_GoogleSheets', 'refresh_stored_handled_papers');
         $this->loader->add_action('template_redirect', 'O3PO_RewriteRules', 'schedule_refresh_on_endpoint_404', 0);
         $this->loader->add_action('parse_request', 'O3PO_EditorPages', 'handle_editor_endpoint_request');
         $this->loader->add_filter('the_posts', 'O3PO_EditorPages', 'add_fake_editor_post_to_query');

@@ -240,7 +240,7 @@ function get_option( $option, $default = false ) {
         return isset($options['rewrite_rules']) ? $options['rewrite_rules'] : array();
     elseif($option === 'permalink_structure')
         return isset($options['permalink_structure']) ? $options['permalink_structure'] : '';
-    elseif(strpos($option, 'o3po_rewrite_rules_') === 0)
+    elseif(strpos($option, 'o3po_rewrite_rules_') === 0 or $option === 'o3po_google_sheets_handled_papers')
         return isset($options[$option]) ? $options[$option] : $default;
     elseif($option === 'o3po-ready2publish')
         return $options['o3po-ready2publish'];
@@ -1544,6 +1544,7 @@ function admin_url( $path = '' ) {
 }
 
 define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
 
 function url_to_postid( $url ) {
 
