@@ -395,6 +395,7 @@ class O3PO {
         $this->loader->add_action('do_parse_request', $this->ready2publish_form, 'do_parse_request', PHP_INT_MAX, 2 );
 
         $this->loader->add_action('wp_dashboard_setup', $this->ready2publish_dashboard, 'wp_dashboard_setup');
+        $this->loader->add_action('wp_dashboard_setup', 'O3PO_GoogleSheets', 'wp_dashboard_setup');
         $this->loader->add_action('init', $this->ready2publish_dashboard, 'init');
         $this->loader->add_action('do_parse_request', $this->ready2publish_dashboard, 'do_parse_request', PHP_INT_MAX, 3 );
         $this->loader->add_action('add_meta_boxes', $this->ready2publish_dashboard, 'add_metabox');

@@ -515,8 +515,56 @@ class O3PO_GoogleSheets {
             $message = array('success' => true, 'message' => 'Stored the number of handled papers of ' . count($result['counts']) . ' editor' . (count($result['counts']) === 1 ? '' : 's') . '.');
         set_transient(static::TEST_RESULT_TRANSIENT_PREFIX . get_current_user_id(), $message, 5 * MINUTE_IN_SECONDS);
 
-        wp_safe_redirect(add_query_arg(array('page' => O3PO_Settings::instance()->get_plugin_name() . '-settings', 'tab' => static::SETTINGS_SECTION), admin_url('options-general.php')));
+        if(isset($_POST['o3po_return_to_dashboard']))
+            wp_safe_redirect(admin_url('index.php'));
+        else
+            wp_safe_redirect(add_query_arg(array('page' => O3PO_Settings::instance()->get_plugin_name() . '-settings', 'tab' => static::SETTINGS_SECTION), admin_url('options-general.php')));
         exit;
+    }
+
+        /**
+         * Add the dashboard widget, if a service account and spreadsheet are configured.
+         *
+         * To be added to the 'wp_dashboard_setup' action.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function wp_dashboard_setup() {
+
+        if(!current_user_can('manage_options') or is_wp_error(static::get_stored_credentials()) or empty(O3PO_Settings::instance()->get_field_value('google_sheets_spreadsheet_id')))
+            return;
+
+        wp_add_dashboard_widget('o3po_google_sheets_dashboard_widget', esc_html(O3PO_Settings::instance()->get_plugin_pretty_name() . ' editor data from Google Sheet'), array('O3PO_GoogleSheets', 'render_dashboard_widget'));
+    }
+
+        /**
+         * Render the dashboard widget.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function render_dashboard_widget() {
+
+        $transient = static::TEST_RESULT_TRANSIENT_PREFIX . get_current_user_id();
+        $result = get_transient($transient);
+        if(is_array($result) and isset($result['success']) and isset($result['message']))
+        {
+            delete_transient($transient);
+            echo '<p style="font-weight:bold;color:' . ($result['success'] ? '#007017' : '#b32d2e') . ';">' . esc_html($result['message']) . '</p>';
+        }
+
+        $stored = get_option(static::STORED_COUNTS_OPTION, array());
+        if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
+            echo '<p>Data for ' . esc_html(count($stored['counts'])) . ' editor' . (count($stored['counts']) === 1 ? '' : 's') . ' was fetched on ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>';
+        else
+            echo '<p>No data has been fetched yet.</p>';
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php?action=' . static::REFRESH_ACTION)) . '">';
+        wp_nonce_field(static::REFRESH_ACTION, static::REFRESH_ACTION . '_nonce');
+        echo '<input type="hidden" name="o3po_return_to_dashboard" value="1" />';
+        echo '<button type="submit" class="button">Refresh</button>';
+        echo '</form>';
     }
 
         /**

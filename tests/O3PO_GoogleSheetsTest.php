@@ -310,4 +310,29 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         }
     }
 
+    public function test_dashboard_widget_shows_count_and_date_of_stored_data() {
+
+        global $options;
+
+        $options[O3PO_GoogleSheets::STORED_COUNTS_OPTION] = array('counts' => array('a' => 1, 'b' => 0), 'header' => 'Papers', 'updated' => 86400);
+        try
+        {
+            ob_start();
+            O3PO_GoogleSheets::render_dashboard_widget();
+            $html = ob_get_clean();
+            $this->assertStringContains('Data for 2 editors was fetched on 1970-01-02 00:00 UTC', $html);
+            $this->assertStringContains('Refresh', $html);
+            $this->assertStringContains('o3po_return_to_dashboard', $html);
+
+            unset($options[O3PO_GoogleSheets::STORED_COUNTS_OPTION]);
+            ob_start();
+            O3PO_GoogleSheets::render_dashboard_widget();
+            $this->assertStringContains('No data has been fetched yet', ob_get_clean());
+        }
+        finally
+        {
+            unset($options[O3PO_GoogleSheets::STORED_COUNTS_OPTION]);
+        }
+    }
+
 }
