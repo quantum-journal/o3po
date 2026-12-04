@@ -1016,7 +1016,7 @@ function set_transient( $transient, $value, $expiration=0 ) {
 // Tests register canned responses for HTTP requests here, keyed by url prefix, to
 // exercise code that talks to external APIs. Every request answered from this
 // array is recorded in $fake_http_requests so that tests can assert on what was sent.
-// A response may also be a Closure taking ($method, $url, $args) and returning the response.
+// A response may also be a callable taking ($method, $url, $args) and returning the response.
 global $fake_http_responses, $fake_http_requests;
 $fake_http_responses = array();
 $fake_http_requests = array();
@@ -1027,7 +1027,7 @@ function fake_http_response( $method, $url, $args ) {
         if(strpos($url, $prefix) === 0)
         {
             $fake_http_requests[] = array('method' => $method, 'url' => $url, 'args' => $args);
-            return $response instanceof Closure ? $response($method, $url, $args) : $response;
+            return is_callable($response) ? $response($method, $url, $args) : $response;
         }
 
     return null;
