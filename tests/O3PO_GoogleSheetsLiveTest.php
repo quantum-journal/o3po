@@ -6,11 +6,13 @@ require_once dirname( __FILE__ ) . '/O3PO_SettingsTest.php';
 /**
  * Tests O3PO_GoogleSheets against a real Google Sheet containing fake data.
  *
- * Skipped unless the environment variables O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON
- * and O3PO_TEST_GOOGLE_SPREADSHEET_ID are set. The optional variable
+ * Fails unless the environment variables O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON
+ * and O3PO_TEST_GOOGLE_SPREADSHEET_ID are set, to avoid silently skipping it. The optional variable
  * O3PO_TEST_GOOGLE_RANGE overrides the default range 'Sheet1!A:Z'.
  *
- * The sheet must contain exactly the following (columns A to D, row 1 is the header):
+ * The sheet must contain at least the following (columns A to D, row 1 is the header).
+ * Further rows, columns and rows with other editors may be added freely, as the
+ * tests only check that the entries below are found:
  *
  *   Name              | Editor page                                                     | Comment      | Handled papers
  *   Alice             | https://example.org/editor/3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6/ |              | 12
@@ -36,7 +38,7 @@ class O3PO_GoogleSheetsLiveTest extends O3PO_TestCase
         $this->range = getenv('O3PO_TEST_GOOGLE_RANGE') ?: 'Sheet1!A:Z';
 
         if(empty($this->credentials_json) or empty($this->spreadsheet_id))
-            $this->markTestSkipped('O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON and O3PO_TEST_GOOGLE_SPREADSHEET_ID are not set.');
+            $this->fail('O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON and O3PO_TEST_GOOGLE_SPREADSHEET_ID must be set (as repository secrets in CI), so that this test cannot be silently skipped.');
 
         O3PO_SettingsTest::get_settings();
         $credentials = O3PO_GoogleSheets::parse_service_account_json($this->credentials_json);
@@ -91,14 +93,24 @@ class O3PO_GoogleSheetsLiveTest extends O3PO_TestCase
         $result = O3PO_GoogleSheets::get_handled_papers();
 
         $this->assertNotInstanceOf(WP_Error::class, $result, is_wp_error($result) ? $result->get_error_message() : '');
-        $this->assertSame(array(
+        foreach(array(
             '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6' => 12,
             '0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d' => 0,
             '11111111-2222-4333-8444-555555555555' => 7,
-                          ), $result['counts']);
+                ) as $uuid => $count)
+            $this->assertSame($count, $result['counts'][$uuid], 'Wrong count for ' . $uuid);
+        $this->assertArrayNotHasKey('22222222-3333-4444-8555-666666666666', $result['counts']);
         $this->assertSame('Handled papers', $result['header']);
-        $this->assertSame(3, $result['rows_read']);
-        $this->assertSame(3, $result['rows_skipped']);
+        $this->assertGreaterThanOrEqual(3, $result['rows_read']);
+        $this->assertSame($result['rows_read'], count($result['counts']));
+        $this->assertGreaterThanOrEqual(3, $result['rows_skipped']);
+
+        $reasons = array();
+        foreach($result['skipped'] as $entry)
+            if(!empty($entry['uuid']))
+                $reasons[$entry['uuid']][] = $entry['reason'];
+        $this->assertContains('no number', $reasons['22222222-3333-4444-8555-666666666666']);
+        $this->assertContains('duplicate uuid', $reasons['3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6']);
     }
 
     public function test_connection_test_message_with_real_sheet() {
@@ -106,7 +118,7 @@ class O3PO_GoogleSheetsLiveTest extends O3PO_TestCase
         $result = O3PO_GoogleSheets::test_connection();
 
         $this->assertTrue($result['success'], $result['message']);
-        $this->assertStringContains('Successfully read 3 data rows (3 incomplete or duplicate rows ignored)', $result['message']);
+        $this->assertMatchesRegularExpression('#Successfully read \d+ data rows? \(\d+ incomplete or duplicate rows? ignored: #', $result['message']);
         $this->assertStringContains('"Handled papers"', $result['message']);
     }
 
