@@ -4,7 +4,7 @@
  * Encapsulates the interface with Google Sheets.
  *
  * @link       https://quantum-journal.org/o3po/
- * @since      0.4.1+
+ * @since      0.6.0
  *
  * @package    O3PO
  * @subpackage O3PO/includes
@@ -17,7 +17,7 @@
  * account without depending on any external library. The OAuth2 JWT bearer
  * flow is implemented with PHP's openssl extension and the WordPress HTTP API.
  *
- * @since      0.4.1+
+ * @since      0.6.0
  * @package    O3PO
  * @subpackage O3PO/includes
  * @author     Christian Gogolin <o3po@quantum-journal.org>
@@ -27,63 +27,63 @@ class O3PO_GoogleSheets {
         /**
          * Url at which access tokens are requested.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
         /**
          * OAuth2 scope requested for the access token (read-only).
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
         /**
          * Base url of the Google Sheets API.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const SHEETS_API_URL = 'https://sheets.googleapis.com/v4/spreadsheets/';
 
         /**
          * Prefix of the transient in which the access token is cached.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const TOKEN_TRANSIENT_PREFIX = 'o3po_google_sheets_token_';
 
         /**
          * Prefix of the transient in which the result of the last connection test is passed to the settings page.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const TEST_RESULT_TRANSIENT_PREFIX = 'o3po_google_sheets_test_result_';
 
         /**
          * Name of the admin-post action that runs the connection test.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const TEST_ACTION = 'o3po_google_sheets_test';
 
         /**
          * Name of the admin-post action that reads the sheet into the database.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const REFRESH_ACTION = 'o3po_google_sheets_refresh';
 
         /**
          * Name of the option in which the numbers of handled papers are stored.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const STORED_COUNTS_OPTION = 'o3po_google_sheets_handled_papers';
 
         /**
          * Name of the settings tab (section) of the Google Sheets settings.
          *
-         * @since 0.4.1+
+         * @since 0.6.0
          */
     const SETTINGS_SECTION = 'google_sheets_settings';
 
@@ -94,7 +94,7 @@ class O3PO_GoogleSheets {
          * (which must be specified before the key field) and consumed by
          * the validation of the key field.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access private
          * @var    boolean $remove_service_account_requested
          */
@@ -103,7 +103,7 @@ class O3PO_GoogleSheets {
         /**
          * Encode data as base64url without padding as required for JWTs.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $data Data to encode.
          * @return string The base64url encoded data.
@@ -116,7 +116,7 @@ class O3PO_GoogleSheets {
         /**
          * Extract and validate the credentials from the JSON key file of a service account.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $json Contents of the JSON key file downloaded from Google.
          * @return array|WP_Error Array with the keys 'client_email' and 'private_key', or a WP_Error.
@@ -148,7 +148,7 @@ class O3PO_GoogleSheets {
         /**
          * Create a signed JWT assertion requesting read-only access to Google Sheets.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  array $credentials Array with the keys 'client_email' and 'private_key'.
          * @param  int|null $now      Current unix time (default is time()).
@@ -179,7 +179,7 @@ class O3PO_GoogleSheets {
         /**
          * Extract a human readable error message from a response of a Google API.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access private
          * @param  array  $response    Response of the WordPress HTTP API.
          * @param  string $description Description of what was attempted.
@@ -205,7 +205,7 @@ class O3PO_GoogleSheets {
         /**
          * Exchange a signed JWT for an access token.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access private
          * @param  array $credentials Array with the keys 'client_email' and 'private_key'.
          * @return array|WP_Error Array with the keys 'access_token' and 'expires_in', or a WP_Error.
@@ -244,7 +244,7 @@ class O3PO_GoogleSheets {
          * Tokens are cached in a transient that depends on the credentials, such
          * that changing the credentials does not reuse a token of the old ones.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  array   $credentials   Array with the keys 'client_email' and 'private_key'.
          * @param  boolean $force_refresh Whether to ignore a cached token.
@@ -274,7 +274,7 @@ class O3PO_GoogleSheets {
         /**
          * Read the values of a range of a Google Sheet.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $spreadsheet_id Id of the spreadsheet (the part of its url between /d/ and /edit).
          * @param  string $range          Range in A1 notation, e.g., Sheet1!A1:Z100.
@@ -322,7 +322,7 @@ class O3PO_GoogleSheets {
         /**
          * Read the values of the Google Sheet configured in the settings.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string|null $range Range to read, overriding the configured default range.
          * @return array|WP_Error Rows of the range, or a WP_Error.
@@ -346,7 +346,7 @@ class O3PO_GoogleSheets {
          *
          * The cell may contain just the uuid or, e.g., a link to the page of the editor.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  mixed $cell Content of a cell.
          * @return string|null The lower case uuid, or null if the cell does not contain one.
@@ -370,7 +370,7 @@ class O3PO_GoogleSheets {
          * Rows without an uuid or without a number in these columns are skipped,
          * as are further rows for an editor that already occurred.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  array $values Rows as returned by get_values().
          * @return array|WP_Error Array with the keys 'counts' (dictionary from uuid to the number of handled papers), 'header' (header of the column the numbers were read from), 'rows_read', 'rows_skipped' and 'skipped' (list of the ignored rows with the keys 'row' (number in the range, the header being row 1), 'uuid' (or null) and 'reason'), or a WP_Error if the columns could not be identified.
@@ -440,7 +440,7 @@ class O3PO_GoogleSheets {
         /**
          * Describe skipped rows in a human readable way.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  array $skipped List of skipped rows as returned by parse_handled_papers().
          * @param  int   $limit   Maximum number of rows to list.
@@ -460,7 +460,7 @@ class O3PO_GoogleSheets {
         /**
          * Read the number of handled papers per editor from the configured sheet.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string|null $range Range to read, overriding the configured default range.
          * @return array|WP_Error See parse_handled_papers(), or a WP_Error.
@@ -481,7 +481,7 @@ class O3PO_GoogleSheets {
          * be read the previously stored data is kept. If no service account
          * and spreadsheet are configured any stored data is removed.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @return array|WP_Error The result of parse_handled_papers() or a WP_Error.
          */
@@ -505,7 +505,7 @@ class O3PO_GoogleSheets {
         /**
          * Get the time at which the stored numbers were fetched.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @return int|null Unix time, or null if nothing is stored.
          */
@@ -519,7 +519,7 @@ class O3PO_GoogleSheets {
         /**
          * Get the stored number of papers handled by an editor.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $uuidv4 The uuid of the editor.
          * @return int|null The number of handled papers, or null if the editor has no entry.
@@ -538,7 +538,7 @@ class O3PO_GoogleSheets {
          *
          * To be added to the 'admin_post_o3po_google_sheets_refresh' action.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function handle_refresh_request() {
@@ -566,7 +566,7 @@ class O3PO_GoogleSheets {
          *
          * To be added to the 'wp_dashboard_setup' action.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function wp_dashboard_setup() {
@@ -580,7 +580,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the note about the rows ignored when the stored data was fetched.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access private
          * @param  array $stored The stored data.
          * @return string HTML, empty if no rows were ignored.
@@ -596,7 +596,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the dashboard widget.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_dashboard_widget() {
@@ -625,7 +625,7 @@ class O3PO_GoogleSheets {
         /**
          * Test the connection using the saved settings.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @return array Array with the keys 'success' (boolean) and 'message' (string).
          */
@@ -646,7 +646,7 @@ class O3PO_GoogleSheets {
          *
          * To be added to the 'admin_post_o3po_google_sheets_test' action.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function handle_test_request() {
@@ -664,7 +664,7 @@ class O3PO_GoogleSheets {
         /**
          * Specify the Google Sheets settings.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  O3PO_Settings $settings Settings object.
          */
@@ -683,7 +683,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the head of the Google Sheets settings part.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_settings() {
@@ -703,7 +703,7 @@ class O3PO_GoogleSheets {
         /**
          * Get the credentials stored in the settings.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access private
          * @return array|WP_Error Array with the keys 'client_email' and 'private_key', or a WP_Error.
          */
@@ -717,7 +717,7 @@ class O3PO_GoogleSheets {
          *
          * The key itself is never sent back to the browser.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_stored_service_account_setting() {
@@ -738,7 +738,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the setting for the service account key.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_service_account_json_setting() {
@@ -753,7 +753,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the setting for the spreadsheet id.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_spreadsheet_id_setting() {
@@ -765,7 +765,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the setting for the default range.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_default_range_setting() {
@@ -777,7 +777,7 @@ class O3PO_GoogleSheets {
         /**
          * Render the connection test button and the result of the last test.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_connection_test_setting() {
@@ -806,7 +806,7 @@ class O3PO_GoogleSheets {
          *
          * To be added to the 'admin_footer' action.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          */
     public static function render_action_forms() {
@@ -825,7 +825,7 @@ class O3PO_GoogleSheets {
          *
          * The box itself is not persisted.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $id    The field this was input to.
          * @param  string $input User input.
@@ -844,7 +844,7 @@ class O3PO_GoogleSheets {
          * Empty input keeps the stored key, invalid input is rejected.
          * Only the client email and private key are stored.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $id    The field this was input to.
          * @param  string $input User input.
@@ -883,7 +883,7 @@ class O3PO_GoogleSheets {
          *
          * Accepts the id or the full url of the sheet.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $id    The field this was input to.
          * @param  string $input User input.
@@ -907,7 +907,7 @@ class O3PO_GoogleSheets {
         /**
          * Validate the default range.
          *
-         * @since  0.4.1+
+         * @since  0.6.0
          * @access public
          * @param  string $id    The field this was input to.
          * @param  string $input User input.
