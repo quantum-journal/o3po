@@ -373,7 +373,7 @@ class O3PO_GoogleSheets {
          * @since  0.4.1+
          * @access public
          * @param  array $values Rows as returned by get_values().
-         * @return array|WP_Error Array with the keys 'counts' (dictionary from uuid to the number of handled papers), 'header' (header of the column the numbers were read from), 'rows_read' and 'rows_skipped', or a WP_Error if the columns could not be identified.
+         * @return array|WP_Error Array with the keys 'counts' (dictionary from uuid to the number of handled papers), 'header' (header of the column the numbers were read from), 'rows_read', 'rows_skipped' and 'skipped' (list of the ignored rows with the keys 'row' (number in the range, the header being row 1), 'uuid' (or null) and 'reason'), or a WP_Error if the columns could not be identified.
          */
     public static function parse_handled_papers( $values ) {
 
@@ -411,14 +411,18 @@ class O3PO_GoogleSheets {
             return new WP_Error('no_count_column', 'Could not find a column with the number of handled papers.');
 
         $counts = array();
-        $rows_skipped = 0;
-        foreach($values as $row)
+        $skipped = array();
+        foreach($values as $index => $row)
         {
             $uuid = isset($row[$uuid_column]) ? static::extract_uuidv4($row[$uuid_column]) : null;
             if($uuid === null or !isset($row[$count_column]) or !$is_count($row[$count_column]) or isset($counts[$uuid]))
             {
                 if(!empty(array_filter($row, function( $cell ) { return is_scalar($cell) and trim((string) $cell) !== ''; })))
-                    $rows_skipped++;
+                    $skipped[] = array(
+                        'row' => $index + 2, // 1-based and the header is row 1
+                        'uuid' => $uuid,
+                        'reason' => $uuid === null ? 'no editor uuid' : (isset($counts[$uuid]) ? 'duplicate uuid' : 'no number'),
+                                       );
                 continue;
             }
             $counts[$uuid] = (int) trim($row[$count_column]);
@@ -428,8 +432,29 @@ class O3PO_GoogleSheets {
             'counts' => $counts,
             'header' => isset($header[$count_column]) ? trim((string) $header[$count_column]) : '',
             'rows_read' => count($counts),
-            'rows_skipped' => $rows_skipped,
+            'rows_skipped' => count($skipped),
+            'skipped' => $skipped,
                      );
+    }
+
+        /**
+         * Describe skipped rows in a human readable way.
+         *
+         * @since  0.4.1+
+         * @access public
+         * @param  array $skipped List of skipped rows as returned by parse_handled_papers().
+         * @param  int   $limit   Maximum number of rows to list.
+         * @return string The description, empty if no rows were skipped.
+         */
+    public static function describe_skipped_rows( $skipped, $limit=25 ) {
+
+        $parts = array();
+        foreach(array_slice((array) $skipped, 0, $limit) as $entry)
+            $parts[] = 'row ' . $entry['row'] . ' (' . (empty($entry['uuid']) ? '' : 'uuid ' . $entry['uuid'] . ', ') . $entry['reason'] . ')';
+        if(count((array) $skipped) > $limit)
+            $parts[] = 'and ' . (count($skipped) - $limit) . ' more';
+
+        return implode('; ', $parts);
     }
 
         /**
@@ -472,9 +497,23 @@ class O3PO_GoogleSheets {
         if(is_wp_error($result))
             return $result;
 
-        update_option(static::STORED_COUNTS_OPTION, array('counts' => $result['counts'], 'header' => $result['header'], 'updated' => time()), false);
+        update_option(static::STORED_COUNTS_OPTION, array('counts' => $result['counts'], 'header' => $result['header'], 'skipped' => $result['skipped'], 'updated' => time()), false);
 
         return $result;
+    }
+
+        /**
+         * Get the time at which the stored numbers were fetched.
+         *
+         * @since  0.4.1+
+         * @access public
+         * @return int|null Unix time, or null if nothing is stored.
+         */
+    public static function get_stored_handled_papers_date() {
+
+        $stored = get_option(static::STORED_COUNTS_OPTION, array());
+
+        return is_array($stored) && isset($stored['updated']) ? (int) $stored['updated'] : null;
     }
 
         /**
@@ -532,10 +571,26 @@ class O3PO_GoogleSheets {
          */
     public static function wp_dashboard_setup() {
 
-        if(!current_user_can('manage_options') or is_wp_error(static::get_stored_credentials()) or empty(O3PO_Settings::instance()->get_field_value('google_sheets_spreadsheet_id')))
+        if(!current_user_can('manage_options') or empty(O3PO_Settings::instance()->get_field_value('google_sheets_service_account_json')) or empty(O3PO_Settings::instance()->get_field_value('google_sheets_spreadsheet_id')))
             return;
 
         wp_add_dashboard_widget('o3po_google_sheets_dashboard_widget', esc_html(O3PO_Settings::instance()->get_plugin_pretty_name() . ' editor data from Google Sheet'), array('O3PO_GoogleSheets', 'render_dashboard_widget'));
+    }
+
+        /**
+         * Render the note about the rows ignored when the stored data was fetched.
+         *
+         * @since  0.4.1+
+         * @access private
+         * @param  array $stored The stored data.
+         * @return string HTML, empty if no rows were ignored.
+         */
+    private static function render_skipped_rows( $stored ) {
+
+        if(empty($stored['skipped']))
+            return '';
+
+        return '<p>' . esc_html(count($stored['skipped'])) . ' incomplete or duplicate row' . (count($stored['skipped']) === 1 ? ' was' : 's were') . ' ignored: ' . esc_html(static::describe_skipped_rows($stored['skipped'])) . '</p>';
     }
 
         /**
@@ -556,7 +611,7 @@ class O3PO_GoogleSheets {
 
         $stored = get_option(static::STORED_COUNTS_OPTION, array());
         if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
-            echo '<p>Data for ' . esc_html(count($stored['counts'])) . ' editor' . (count($stored['counts']) === 1 ? '' : 's') . ' was fetched on ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>';
+            echo '<p>Data for ' . esc_html(count($stored['counts'])) . ' editor' . (count($stored['counts']) === 1 ? '' : 's') . ' was fetched on ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>' . static::render_skipped_rows($stored);
         else
             echo '<p>No data has been fetched yet.</p>';
 
@@ -582,7 +637,7 @@ class O3PO_GoogleSheets {
 
         return array(
             'success' => true,
-            'message' => 'Connection successful. Successfully read ' . $result['rows_read'] . ' data row' . ($result['rows_read'] === 1 ? '' : 's') . ($result['rows_skipped'] > 0 ? ' (' . $result['rows_skipped'] . ' incomplete or duplicate row' . ($result['rows_skipped'] === 1 ? '' : 's') . ' ignored)' : '') . '. The number of handled papers was read from the column with the header "' . $result['header'] . '".',
+            'message' => 'Connection successful. Successfully read ' . $result['rows_read'] . ' data row' . ($result['rows_read'] === 1 ? '' : 's') . ($result['rows_skipped'] > 0 ? ' (' . $result['rows_skipped'] . ' incomplete or duplicate row' . ($result['rows_skipped'] === 1 ? '' : 's') . ' ignored: ' . static::describe_skipped_rows($result['skipped']) . ')' : '') . '. The number of handled papers was read from the column with the header "' . $result['header'] . '".',
                      );
     }
 
@@ -741,7 +796,7 @@ class O3PO_GoogleSheets {
         echo '<button type="submit" class="button" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::REFRESH_ACTION)) . '">Update stored data now</button>';
         $stored = get_option(static::STORED_COUNTS_OPTION, array());
         if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
-            echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>';
+            echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>' . static::render_skipped_rows($stored);
         echo '<p>(Reads the default range with the <em>saved</em> settings and reports how many rows could be used, without showing the content. Save your changes first.)</p>';
     }
 

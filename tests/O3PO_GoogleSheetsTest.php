@@ -180,6 +180,14 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         $this->assertSame('Handled papers', $result['header']);
         $this->assertSame(3, $result['rows_read']);
         $this->assertSame(5, $result['rows_skipped']);
+        $this->assertSame(array(
+            array('row' => 4, 'uuid' => null, 'reason' => 'no editor uuid'),
+            array('row' => 5, 'uuid' => null, 'reason' => 'no editor uuid'),
+            array('row' => 6, 'uuid' => $c, 'reason' => 'no number'),
+            array('row' => 7, 'uuid' => $c, 'reason' => 'no number'),
+            array('row' => 8, 'uuid' => $a, 'reason' => 'duplicate uuid'),
+                          ), $result['skipped']);
+        $this->assertSame('row 4 (no editor uuid); row 5 (no editor uuid); and 3 more', O3PO_GoogleSheets::describe_skipped_rows($result['skipped'], 2));
     }
 
     public function test_parse_handled_papers_with_uuid_after_counts_and_unusual_columns() {
@@ -258,7 +266,7 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         {
             $result = O3PO_GoogleSheets::test_connection();
             $this->assertTrue($result['success']);
-            $this->assertStringContains('Successfully read 1 data row (1 incomplete or duplicate row ignored)', $result['message']);
+            $this->assertStringContains('Successfully read 1 data row (1 incomplete or duplicate row ignored: row 3 (no editor uuid))', $result['message']);
             $this->assertStringContains('"Papers handled"', $result['message']);
 
             ob_start();
@@ -314,13 +322,15 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
 
         global $options;
 
-        $options[O3PO_GoogleSheets::STORED_COUNTS_OPTION] = array('counts' => array('a' => 1, 'b' => 0), 'header' => 'Papers', 'updated' => 86400);
+        $options[O3PO_GoogleSheets::STORED_COUNTS_OPTION] = array('counts' => array('a' => 1, 'b' => 0), 'header' => 'Papers', 'updated' => 86400, 'skipped' => array(array('row' => 4, 'uuid' => 'u-1', 'reason' => 'no number')));
         try
         {
             ob_start();
             O3PO_GoogleSheets::render_dashboard_widget();
             $html = ob_get_clean();
             $this->assertStringContains('Data for 2 editors was fetched on 1970-01-02 00:00 UTC', $html);
+            $this->assertStringContains('1 incomplete or duplicate row was ignored: row 4 (uuid u-1, no number)', $html);
+            $this->assertSame('1970-01-02', gmdate('Y-m-d', O3PO_GoogleSheets::get_stored_handled_papers_date()));
             $this->assertStringContains('Refresh', $html);
             $this->assertStringContains('o3po_return_to_dashboard', $html);
 

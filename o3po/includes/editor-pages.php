@@ -435,7 +435,7 @@ class O3PO_EditorPages {
         $handled_count = O3PO_GoogleSheets::get_stored_handled_papers_count($editor['uuidv4']);
         echo '<div class="entry-content editor-handled-papers">';
         if($handled_count !== null)
-            echo '<p class="editor-handled-papers-total">Total number of papers handled: ' . esc_html($handled_count) . '</p>';
+            echo '<p class="editor-handled-papers-total">Total number of papers handled: ' . esc_html($handled_count) . ' (as of ' . esc_html(gmdate('Y-m-d', O3PO_GoogleSheets::get_stored_handled_papers_date())) . ')</p>';
         echo '<h3 class="references additional-info">Published papers handled</h3>';
         if(!empty($handled_papers))
         {
