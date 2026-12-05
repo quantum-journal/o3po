@@ -345,4 +345,21 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         }
     }
 
+    public function test_action_forms_are_separate_from_the_settings_form() {
+
+        ob_start();
+        O3PO_GoogleSheets::render_connection_test_setting();
+        $buttons = ob_get_clean();
+        ob_start();
+        O3PO_GoogleSheets::render_action_forms();
+        $forms = ob_get_clean();
+
+        foreach(array(O3PO_GoogleSheets::TEST_ACTION, O3PO_GoogleSheets::REFRESH_ACTION) as $action)
+        {
+            $this->assertStringContains('form="o3po-google-sheets-' . $action . '-form"', $buttons);
+            $this->assertStringContains('<form id="o3po-google-sheets-' . $action . '-form"', $forms);
+            $this->assertStringContains('name="action" value="' . $action . '"', $forms);
+        }
+    }
+
 }

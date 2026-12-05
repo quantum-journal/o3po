@@ -790,14 +790,34 @@ class O3PO_GoogleSheets {
             echo '<p style="font-weight:bold;color:' . ($result['success'] ? '#007017' : '#b32d2e') . ';">' . esc_html($result['message']) . '</p>';
         }
 
-        wp_nonce_field(static::TEST_ACTION, static::TEST_ACTION . '_nonce');
-        wp_nonce_field(static::REFRESH_ACTION, static::REFRESH_ACTION . '_nonce');
-        echo '<button type="submit" class="button" id="' . esc_attr(O3PO_Settings::instance()->get_plugin_name()) . '-settings-google_sheets_connection_test" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::TEST_ACTION)) . '">Test connection</button> ';
-        echo '<button type="submit" class="button" formnovalidate="formnovalidate" formmethod="post" formaction="' . esc_url(admin_url('admin-post.php?action=' . static::REFRESH_ACTION)) . '">Update stored data now</button>';
+        // The buttons belong to forms printed in the footer: the surrounding settings form submits
+        // its own 'action' field (and nonce), which would hijack requests to admin-post.php.
+        add_action('admin_footer', array('O3PO_GoogleSheets', 'render_action_forms'));
+        echo '<button type="submit" class="button" id="' . esc_attr(O3PO_Settings::instance()->get_plugin_name()) . '-settings-google_sheets_connection_test" form="o3po-google-sheets-' . esc_attr(static::TEST_ACTION) . '-form">Test connection</button> ';
+        echo '<button type="submit" class="button" form="o3po-google-sheets-' . esc_attr(static::REFRESH_ACTION) . '-form">Update stored data now</button>';
         $stored = get_option(static::STORED_COUNTS_OPTION, array());
         if(is_array($stored) and isset($stored['counts']) and isset($stored['updated']))
             echo '<p>Currently stored: ' . esc_html(count($stored['counts'])) . ' editor(s), last updated ' . esc_html(gmdate('Y-m-d H:i', $stored['updated'])) . ' UTC.</p>' . static::render_skipped_rows($stored);
         echo '<p>(Reads the default range with the <em>saved</em> settings and reports how many rows could be used, without showing the content. Save your changes first.)</p>';
+    }
+
+        /**
+         * Print the forms submitted by the buttons of the settings tab.
+         *
+         * To be added to the 'admin_footer' action.
+         *
+         * @since  0.4.1+
+         * @access public
+         */
+    public static function render_action_forms() {
+
+        foreach(array(static::TEST_ACTION, static::REFRESH_ACTION) as $action)
+        {
+            echo '<form id="o3po-google-sheets-' . esc_attr($action) . '-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+            echo '<input type="hidden" name="action" value="' . esc_attr($action) . '" />';
+            wp_nonce_field($action, $action . '_nonce');
+            echo '</form>';
+        }
     }
 
         /**
