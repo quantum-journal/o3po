@@ -27,7 +27,7 @@ class O3PO_Arxiv {
         /**
          * Get the html of the abstract page
          *
-         * @since 0.4.1+
+         * @since 0.4.2
          * @access public
          * @param  string  $arxiv_url_abs_prefix The url prefix under which arXiv abstracts can be found.
          * @param  string  $eprint The eprint for which to fetch the meta-data.
@@ -152,7 +152,7 @@ class O3PO_Arxiv {
          *
          * Extracts the submission history.
          *
-         * @since  0.4.1+
+         * @since  0.4.2
          * @access public
          * @param  string  $arxiv_url_abs_prefix The url prefix under which arXiv abstracts can be found.
          * @param  string  $eprint The eprint for which to fetch the meta-data.
