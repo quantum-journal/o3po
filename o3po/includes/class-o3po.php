@@ -263,6 +263,11 @@ class O3PO {
              */
         require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/editor-pages.php';
 
+            /**
+             * The class providing access to Google Sheets.
+             */
+        require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-o3po-google-sheets.php';
+
         $this->loader = new O3PO_Loader();
 
         $settings = O3PO_Settings::instance($this->plugin_name, $this->get_plugin_pretty_name(), $this->version, 'O3PO_PublicationType::get_active_publication_type_names'); # configure settings singleton during first initialization
@@ -325,6 +330,8 @@ class O3PO {
 
         $this->loader->add_action( 'admin_menu', $settings, 'add_settings_page_to_menu' );
         $this->loader->add_action( 'admin_init', $settings, 'register_settings' );
+        $this->loader->add_action( 'admin_post_' . O3PO_GoogleSheets::TEST_ACTION, Null, 'O3PO_GoogleSheets::handle_test_request' );
+        $this->loader->add_action( 'admin_post_' . O3PO_GoogleSheets::REFRESH_ACTION, Null, 'O3PO_GoogleSheets::handle_refresh_request' );
 
         $this->loader->add_action( 'admin_head', $this->environment, 'modify_css_if_in_test_environment' );
         $this->loader->add_action( 'upload_mimes', $this->environment, 'custom_upload_mimes' );
@@ -388,6 +395,7 @@ class O3PO {
         $this->loader->add_action('do_parse_request', $this->ready2publish_form, 'do_parse_request', PHP_INT_MAX, 2 );
 
         $this->loader->add_action('wp_dashboard_setup', $this->ready2publish_dashboard, 'wp_dashboard_setup');
+        $this->loader->add_action('wp_dashboard_setup', 'O3PO_GoogleSheets', 'wp_dashboard_setup');
         $this->loader->add_action('init', $this->ready2publish_dashboard, 'init');
         $this->loader->add_action('do_parse_request', $this->ready2publish_dashboard, 'do_parse_request', PHP_INT_MAX, 3 );
         $this->loader->add_action('add_meta_boxes', $this->ready2publish_dashboard, 'add_metabox');

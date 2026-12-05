@@ -1690,7 +1690,7 @@ class O3PO_PrimaryPublicationType extends O3PO_PublicationType {
          * Gets the submission history from cache if present, otherwise fetches
          * and updates the cache.
          *
-         * @since    0.4.1+
+         * @since    0.4.2
          * @access   public
          * @param    int    $post_id     Id of the post.
          * @param    int    $fetch_if_outdated Whether to fetch a new version if the
@@ -1764,7 +1764,7 @@ class O3PO_PrimaryPublicationType extends O3PO_PublicationType {
         /**
          * Get the the html of the warning in case a newer arxiv version exists
          *
-         * @since    0.4.1+
+         * @since    0.4.2
          * @access   public
          * @param    int    $post_id     Id of the post.
          * @return   string Warning markup about newer arXiv versions.
