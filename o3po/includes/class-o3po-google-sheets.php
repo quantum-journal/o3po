@@ -1,5 +1,7 @@
 <?php
 
+require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-o3po-utility.php';
+
 /**
  * Encapsulates the interface with Google Sheets.
  *
@@ -353,10 +355,14 @@ class O3PO_GoogleSheets {
          */
     public static function extract_uuidv4( $cell ) {
 
-        if(!is_string($cell) or preg_match('#(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![0-9a-f])#iu', $cell, $matches) !== 1)
+        if(!is_string($cell) or preg_match_all('#(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])#iu', $cell, $matches) < 1)
             return null;
 
-        return strtolower($matches[0]);
+        foreach($matches[0] as $candidate)
+            if(O3PO_Utility::valid_uuidv4($candidate))
+                return strtolower($candidate);
+
+        return null;
     }
 
         /**

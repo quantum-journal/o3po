@@ -156,6 +156,18 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         $this->assertInstanceOf(WP_Error::class, O3PO_GoogleSheets::get_values('id', '', $this->credentials));
     }
 
+    public function test_extract_uuidv4_only_accepts_valid_uuidv4s() {
+
+        $uuid = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
+        $this->assertSame($uuid, O3PO_GoogleSheets::extract_uuidv4($uuid));
+        $this->assertSame($uuid, O3PO_GoogleSheets::extract_uuidv4('https://example.org/editor/' . strtoupper($uuid) . '/'));
+        $this->assertNull(O3PO_GoogleSheets::extract_uuidv4('3f1c2a4e-5b6d-1c7e-8f90-a1b2c3d4e5f6')); // version 1
+        $this->assertNull(O3PO_GoogleSheets::extract_uuidv4('3f1c2a4e-5b6d-4c7e-0f90-a1b2c3d4e5f6')); // invalid variant
+        $this->assertNull(O3PO_GoogleSheets::extract_uuidv4('x' . $uuid . '0'));
+        $this->assertNull(O3PO_GoogleSheets::extract_uuidv4(12));
+        $this->assertSame($uuid, O3PO_GoogleSheets::extract_uuidv4('3f1c2a4e-5b6d-1c7e-8f90-a1b2c3d4e5f6 ' . $uuid));
+    }
+
     public function test_parse_handled_papers() {
 
         $a = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
