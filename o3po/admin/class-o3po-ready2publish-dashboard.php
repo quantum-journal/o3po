@@ -339,7 +339,7 @@ class O3PO_Ready2PublishDashboard implements O3PO_SettingsSpecifyer {
     public function display_post( $post_id ) {
 
         if(is_wp_error($post_id))
-            echo "ERROR: " . $post_id->get_error_message();
+            echo "ERROR: " . esc_html($post_id->get_error_message());
         else
         {
             wp_safe_redirect(admin_url('post.php?post=' . intval($post_id) . '&action=edit'));
