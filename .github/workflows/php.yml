@@ -16,7 +16,7 @@ jobs:
 
     env:
       # Credentials of a read-only service account for a Google Sheet with fake data, used by
-      # tests/O3PO_GoogleSheetsLiveTest.php. When unset (e.g. on pull requests from forks) that test is skipped.
+      # tests/O3PO_GoogleSheetsLiveTest.php. When unset (e.g. on pull requests from forks) that test fails.
       O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON }}
       O3PO_TEST_GOOGLE_SPREADSHEET_ID: ${{ secrets.O3PO_TEST_GOOGLE_SPREADSHEET_ID }}
 
