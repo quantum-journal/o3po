@@ -30,6 +30,7 @@ require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/class-o3po-ready2p
 require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-o3po-ready2publish-dashboard.php';
 require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-o3po-people-shortcodes.php';
 require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-o3po-rewrite-rules.php';
+require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-o3po-google-sheets.php';
 
 /**
  * Manage the settings of the plugin.
@@ -135,6 +136,7 @@ class O3PO_Settings extends O3PO_Singleton {
         O3PO_Ready2PublishForm::specify_settings($this);
         O3PO_Ready2PublishDashboard::specify_settings($this);
         O3PO_PeopleShortcodes::specify_settings($this);
+        O3PO_GoogleSheets::specify_settings($this);
 
         static::$configured = true;
 	}
