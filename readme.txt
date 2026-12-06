@@ -93,8 +93,6 @@ It is obviously a play on the name of humanoid robot character from a series of 
 
 ### 0.6.0
 * Added a settings tab to read the number of handled papers per editor from a private Google Sheet via a service account, a dashboard widget to refresh it, and a display of the number on editor pages.
-### 0.6.0
-* Added a settings tab to read the number of handled papers per editor from a private Google Sheet via a service account, a dashboard widget to refresh it, and a display of the number on editor pages.
 ### 0.5.2
 * Fixed ready-to-publish form so that invoice-related validation errors on step 4 no longer block the "Back" navigation.
 * Security fixes
