@@ -100,7 +100,7 @@ class O3PO_GoogleSheetsTest extends O3PO_TestCase
         $this->assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $fake_http_requests[0]['args']['body']['grant_type']);
         $this->assertCount(3, explode('.', $fake_http_requests[0]['args']['body']['assertion']));
         $this->assertSame('GET', $fake_http_requests[1]['method']);
-        $this->assertSame('https://sheets.googleapis.com/v4/spreadsheets/sheet-id_1/values/My%20Sheet%21A1%3AZ100', $fake_http_requests[1]['url']);
+        $this->assertSame('https://sheets.googleapis.com/v4/spreadsheets/sheet-id_1/values/My%20Sheet%21A1%3AZ100?valueRenderOption=UNFORMATTED_VALUE', $fake_http_requests[1]['url']);
         $this->assertSame('Bearer abc', $fake_http_requests[1]['args']['headers']['Authorization']);
         $this->assertCount(1, $set_transient_calls);
         $this->assertSame('abc', $set_transient_calls[0][1]);
