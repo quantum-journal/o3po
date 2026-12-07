@@ -290,7 +290,7 @@ class O3PO_GoogleSheets {
         if(empty($range))
             return new WP_Error('no_range', 'No range given.');
 
-        $url = static::SHEETS_API_URL . rawurlencode($spreadsheet_id) . '/values/' . rawurlencode($range);
+        $url = static::SHEETS_API_URL . rawurlencode($spreadsheet_id) . '/values/' . rawurlencode($range) . '?valueRenderOption=UNFORMATTED_VALUE';
 
         for($attempt = 0; $attempt < 2; $attempt++)
         {
@@ -433,6 +433,9 @@ class O3PO_GoogleSheets {
             }
             $counts[$uuid] = (int) trim($row[$count_column]);
         }
+
+        if(empty($counts))
+            return new WP_Error('no_valid_rows', 'The sheet does not contain any complete editor/count rows.');
 
         return array(
             'counts' => $counts,
@@ -682,7 +685,7 @@ class O3PO_GoogleSheets {
         $settings->specify_field('google_sheets_remove_service_account', 'Stored service account key', array('O3PO_GoogleSheets', 'render_stored_service_account_setting'), $section, $section, array(), array('O3PO_GoogleSheets', 'validate_remove_service_account'), 'unchecked');
         $settings->specify_field('google_sheets_service_account_json', 'Service account JSON key', array('O3PO_GoogleSheets', 'render_service_account_json_setting'), $section, $section, array(), array('O3PO_GoogleSheets', 'validate_service_account_json'), '');
         $settings->specify_field('google_sheets_spreadsheet_id', 'Spreadsheet ID', array('O3PO_GoogleSheets', 'render_spreadsheet_id_setting'), $section, $section, array(), array('O3PO_GoogleSheets', 'validate_spreadsheet_id'), '');
-        $settings->specify_field('google_sheets_default_range', 'Default range', array('O3PO_GoogleSheets', 'render_default_range_setting'), $section, $section, array(), array('O3PO_GoogleSheets', 'validate_range'), '');
+        $settings->specify_field('google_sheets_default_range', 'Default range', array('O3PO_GoogleSheets', 'render_default_range_setting'), $section, $section, array(), array('O3PO_GoogleSheets', 'validate_range'), 'Sheet1!A:Z');
         $settings->specify_field('google_sheets_connection_test', 'Connection test', array('O3PO_GoogleSheets', 'render_connection_test_setting'), $section, $section, array(), null, '');
     }
 
