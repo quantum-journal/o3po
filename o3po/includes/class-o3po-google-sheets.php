@@ -390,7 +390,7 @@ class O3PO_GoogleSheets {
         $header = array_values((array) array_shift($values));
         $values = array_map(function( $row ) { return array_values((array) $row); }, $values);
 
-        $is_count = function( $cell ) { return is_scalar($cell) and preg_match('#^\s*[0-9]+\s*$#u', (string) $cell) === 1; };
+        $is_count = function( $cell ) { return is_scalar($cell) and !is_bool($cell) and preg_match('#^\s*[0-9]+\s*$#u', (string) $cell) === 1; };
 
         $uuid_matches = array();
         foreach($values as $row)
@@ -534,6 +534,10 @@ class O3PO_GoogleSheets {
          * @return int|null The number of handled papers, or null if the editor has no entry.
          */
     public static function get_stored_handled_papers_count( $uuidv4 ) {
+
+        $settings = O3PO_Settings::instance();
+        if(empty($settings->get_field_value('google_sheets_service_account_json')) or empty($settings->get_field_value('google_sheets_spreadsheet_id')))
+            return null;
 
         $stored = get_option(static::STORED_COUNTS_OPTION, array());
         if(!is_string($uuidv4) or !is_array($stored) or !isset($stored['counts'][strtolower($uuidv4)]))
