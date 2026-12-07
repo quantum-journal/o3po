@@ -15,7 +15,7 @@ PHPDOCUMENTOR_VERSION := 3.10.0
 PHPDOCUMENTOR_SHA256 := fe1e7c23ba3329aa6f19ac3c807446159a431a195ec5d9163b0c281a15105207
 
 all:
-	@echo "Please specify a target to make:\ndocs:\t\tgenerate the documentation\nlint:\t\trun php in lint mode\ntest:\trun phpunit unit tests\ntest-[test file]:\trun specific unit test"
+	@echo "Please specify a target to make:\ndocs:\t\tgenerate the documentation\nlint:\t\trun php in lint mode\ntest:\trun phpunit unit tests\ntest-[test file]:\trun specific unit test\ntest-integration:\trun Google Sheets live tests"
 
 .PHONY: docs
 docs: $(shell find . -type f -name '*.php') $(PHPDOCUMENTORPHAR)
@@ -33,6 +33,10 @@ lint:
 run-tests: test
 
 test: test-.
+
+.PHONY: test-integration
+test-integration:
+	$(PHPUNITCOMMAND) --bootstrap tests/resources/bootstrap.php integration-tests/O3PO_GoogleSheetsLiveTest.php
 
 test-%: $(shell find . -type f -name '*.php') setsttysizenonzero
 	@if [ "$(shell $(PHPUNITCOMMAND) --version | head -n 1 | sed -n 's/[^0-9]*\([0-9]*\)\..*/\1/p')" -ge "10" ]; then\

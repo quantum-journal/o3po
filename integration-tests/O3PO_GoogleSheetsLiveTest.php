@@ -1,7 +1,7 @@
 <?php
 
 require_once dirname( __FILE__ ) . '/../o3po/includes/class-o3po-google-sheets.php';
-require_once dirname( __FILE__ ) . '/O3PO_SettingsTest.php';
+require_once dirname( __FILE__ ) . '/../tests/O3PO_SettingsTest.php';
 
 /**
  * Tests O3PO_GoogleSheets against a real Google Sheet containing fake data.

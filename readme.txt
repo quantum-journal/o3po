@@ -62,7 +62,9 @@ In fact, certain features of O-3PO may only work correctly in conjunction with t
 
 ## Installation
 
-O-3PO uses the PHPUnit testing framework. You can run all tests locally by executing `make test`.
+O-3PO uses the PHPUnit testing framework. You can run the unit tests locally by executing `make test`.
+
+The Google Sheets live integration tests are separate from the unit suite. Run `make test-integration` with `O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON` and `O3PO_TEST_GOOGLE_SPREADSHEET_ID` set for a read-only service account and a sheet containing fake data; the optional `O3PO_TEST_GOOGLE_RANGE` defaults to `Sheet1!A:Z`. The required sheet contents are documented in `integration-tests/O3PO_GoogleSheetsLiveTest.php`. The `Google Sheets integration` GitHub Actions workflow can also be manually run on `develop` or `master` with those repository secrets configured.
 
 ## Documentation
 
