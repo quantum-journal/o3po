@@ -240,7 +240,7 @@ function get_option( $option, $default = false ) {
         return isset($options['rewrite_rules']) ? $options['rewrite_rules'] : array();
     elseif($option === 'permalink_structure')
         return isset($options['permalink_structure']) ? $options['permalink_structure'] : '';
-    elseif(strpos($option, 'o3po_rewrite_rules_') === 0)
+    elseif(strpos($option, 'o3po_rewrite_rules_') === 0 or $option === 'o3po_google_sheets_handled_papers')
         return isset($options[$option]) ? $options[$option] : $default;
     elseif($option === 'o3po-ready2publish')
         return $options['o3po-ready2publish'];
@@ -1013,8 +1013,31 @@ function set_transient( $transient, $value, $expiration=0 ) {
     $set_transient_calls[] = array($transient, $value, $expiration);
 }
 
+// Tests register canned responses for HTTP requests here, keyed by url prefix, to
+// exercise code that talks to external APIs. Every request answered from this
+// array is recorded in $fake_http_requests so that tests can assert on what was sent.
+// A response may also be a callable taking ($method, $url, $args) and returning the response.
+global $fake_http_responses, $fake_http_requests;
+$fake_http_responses = array();
+$fake_http_requests = array();
+function fake_http_response( $method, $url, $args ) {
+    global $fake_http_responses, $fake_http_requests;
+
+    foreach($fake_http_responses as $prefix => $response)
+        if(strpos($url, $prefix) === 0)
+        {
+            $fake_http_requests[] = array('method' => $method, 'url' => $url, 'args' => $args);
+            return is_callable($response) ? $response($method, $url, $args) : $response;
+        }
+
+    return null;
+}
+
 function wp_remote_get( $url, $args=array() ) {
         //return http_get( $url, $args );
+    $fake_response = fake_http_response('GET', $url, $args);
+    if($fake_response !== null)
+        return $fake_response;
 
     $local_file_urls = array(
         'https://arxiv.org/abs/2004.04173' => dirname(__FILE__) . '/arxiv/2004.04173v4.html',
@@ -1110,6 +1133,10 @@ function wp_generate_password( $length ) {
 }
 
 function wp_remote_post( $url, $args = array() ) {
+    $fake_response = fake_http_response('POST', $url, $args);
+    if($fake_response !== null)
+        return $fake_response;
+
     $response_array = array(
         'https://api.bufferapp.com/1/updates/create.json?access_token=1%252F345792aa62c_1' => dirname(__FILE__) . '/buffer/successful.json',
         'https://api.bufferapp.com/1/updates/create.json?access_token=invalid_token' => dirname(__FILE__) . '/buffer/token_invalid.json',
@@ -1501,6 +1528,22 @@ function wp_remote_retrieve_response_code( $response ) {
     return $response['response']['code'];
 }
 
+
+function wp_remote_retrieve_body( $response ) {
+
+    if ( is_wp_error( $response ) || ! isset( $response['body'] ) ) {
+        return '';
+    }
+
+    return $response['body'];
+}
+
+function admin_url( $path = '' ) {
+
+    return 'https://example.org/wp-admin/' . ltrim($path, '/');
+}
+
+define('MINUTE_IN_SECONDS', 60);
 
 function url_to_postid( $url ) {
 

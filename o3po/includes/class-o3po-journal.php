@@ -636,7 +636,7 @@ for (i = 0; i < elemets_to_condense.length; i++) {
          *
          * To be called during during O3PO_Settings::configure().
          *
-         * @since    0.4.1+
+         * @since    0.4.0
          * @access   public
          * @param O3PO_Settings $settings Settings object.
          */

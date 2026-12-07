@@ -119,7 +119,7 @@ class O3PO_PeopleShortcodes implements O3PO_SettingsSpecifyer {
         /**
          * Render the person data field(s)
          *
-         * @since    0.4.1+
+         * @since    0.4.2
          * @access   public
          */
     public static function render_people_shortcode_settings() {
@@ -242,7 +242,7 @@ class O3PO_PeopleShortcodes implements O3PO_SettingsSpecifyer {
          *
          * To be added as a shortcode via add_shortcode()
          *
-         * @since  0.4.1+
+         * @since  0.4.2
          * @access public
          * @param  array  $atts Array of attributes
          * @param  string $content Content of the shortcode (is ignored)
@@ -324,7 +324,7 @@ class O3PO_PeopleShortcodes implements O3PO_SettingsSpecifyer {
          *
          * To be added as a shortcode via add_shortcode()
          *
-         * @since  0.4.1+
+         * @since  0.4.2
          * @access public
          * @param  array  $atts Array of attributes
          * @param  string $content Content of the shortcode (is ignored)
@@ -365,7 +365,7 @@ class O3PO_PeopleShortcodes implements O3PO_SettingsSpecifyer {
          *
          * To be added to the init hook.
          *
-         * @since  0.4.1+
+         * @since  0.4.2
          * @access public
          */
     public static function add_shortcodes() {

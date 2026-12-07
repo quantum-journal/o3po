@@ -10,7 +10,7 @@
 * Requires at least: 4.0.1
 * Tested up to: 6.9.4
 * Requires PHP: 7.4
-* Stable tag: 0.5.3
+* Stable tag: 0.6.0
 * License: GPLv3 or later
 * License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -62,7 +62,9 @@ In fact, certain features of O-3PO may only work correctly in conjunction with t
 
 ## Installation
 
-O-3PO uses the PHPUnit testing framework. You can run all tests locally by executing `make test`.
+O-3PO uses the PHPUnit testing framework. You can run the unit tests locally by executing `make test`.
+
+The Google Sheets live integration tests are separate from the unit suite. Run `make test-integration` with `O3PO_TEST_GOOGLE_SERVICE_ACCOUNT_JSON` and `O3PO_TEST_GOOGLE_SPREADSHEET_ID` set for a read-only service account and a sheet containing fake data; the optional `O3PO_TEST_GOOGLE_RANGE` defaults to `Sheet1!A:Z`. The required sheet contents are documented in `integration-tests/O3PO_GoogleSheetsLiveTest.php`. The `Google Sheets integration` GitHub Actions workflow can also be manually run on `develop` or `master` with those repository secrets configured.
 
 ## Documentation
 
@@ -91,6 +93,8 @@ It is obviously a play on the name of humanoid robot character from a series of 
 
 ## Changelog
 
+### 0.6.0
+* Added a settings tab to read the number of handled papers per editor from a private Google Sheet via a service account, a dashboard widget to refresh it, and a display of the number on editor pages.
 ### 0.5.3
 * Fixed ready-to-publish form so that invoice-related validation errors on step 4 no longer block the "Back" navigation.
 * Security fixes

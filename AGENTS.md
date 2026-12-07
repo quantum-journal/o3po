@@ -23,6 +23,18 @@
 - Run `make docs` to download the pinned phpDocumentor PHAR from the official GitHub release, verify its SHA-256 checksum, and regenerate `docs/` from `o3po/`. The new site is staged and replaces the old output only after generation succeeds.
 - When updating phpDocumentor, change the release version and matching SHA-256 checksum in `Makefile`; official PHAR downloads are available from the phpDocumentor GitHub Releases page.
 
+## Security
+
+- Follow web and WordPress plugin security best practices in all new and changed code.
+- Escape all output at the point of output (`esc_html`, `esc_attr`, `esc_url`, `wp_kses`), including data from settings, post metadata, external services and error messages, to prevent cross-site scripting.
+- Sanitize and validate all input (`$_POST`, `$_GET`, settings, data from external APIs) before use or storage, and cast numbers explicitly.
+- Protect every state-changing request handler with a capability check (e.g. `current_user_can('manage_options')`) and a nonce (`check_admin_referer` / `wp_verify_nonce`), and use `wp_safe_redirect` for redirects.
+- Never output secrets such as private keys or passwords to the browser, logs or error messages. Use `$wpdb->prepare` for SQL and `rawurlencode` when building URLs from variable parts.
+
+## Changelog and version
+
+- `README.md` is a symlink to `readme.txt`; edit only `readme.txt`, otherwise entries are written twice. Add changelog entries there and keep the `Stable tag` and the `Version:` header in `o3po/o3po.php` in sync.
+
 ## People and editor pages
 
 - People records are read from settings through `O3PO_People` in `o3po/includes/people.php`. Keep shared data access and name/sort helpers there; shortcode rendering belongs in `O3PO_PeopleShortcodes`.
